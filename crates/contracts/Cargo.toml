@@ -1,0 +1,13 @@
+[package]
+name = "estran-contracts"
+description = "The requires and ensures attributes read by estran."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+proc-macro = true
+
+[lints]
+workspace = true

@@ -1,0 +1,14 @@
+[package]
+name = "estran-analysis"
+description = "Backward and forward analysis passes of estran."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+estran-domains = { path = "../domains" }
+estran-ir = { path = "../ir" }
+
+[lints]
+workspace = true

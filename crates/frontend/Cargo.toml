@@ -1,0 +1,13 @@
+[package]
+name = "estran-frontend"
+description = "Extraction of rustc MIR into the estran internal representation."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+estran-ir = { path = "../ir" }
+
+[lints]
+workspace = true

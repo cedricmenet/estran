@@ -6,8 +6,10 @@ An *estran* is the French word for the foreshore: the strip of land between
 the low-tide mark and the high-tide mark. A value that stays between its two
 bounds is safe. `estran` proves that the values in your program stay there.
 
-> Status: step 0. The repository layout is in place; the analysis is not
-> implemented yet.
+> Status: step 0. The constraint and interval layer (`estran-domains`) and
+> the internal representation (`estran-ir`) exist and are tested. The
+> analysis and the MIR front end are not implemented yet, so the tool does
+> not check any program so far.
 
 ## Why
 
@@ -61,8 +63,12 @@ Design principles:
 | `estran-frontend` | Extraction of rustc's MIR into `estran-ir` |
 | `estran-contracts` | The `requires` and `ensures` attributes |
 | `cargo-estran` | The `cargo estran` subcommand |
+| `estran-examples` | Small functions used as analysis targets and fixtures |
 
 Only `estran-frontend` is meant to depend on the compiler.
+
+Open design points for the next step are listed in
+[docs/step-1-design-notes.md](docs/step-1-design-notes.md).
 
 ## Building
 

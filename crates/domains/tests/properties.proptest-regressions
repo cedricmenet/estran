@@ -1,0 +1,8 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc c1015d543fb499163dbb3d61ea607504d1ec63ec69a2e091f450df72d8a56d22 # shrinks to c = Le(LinExpr { constant: -91, terms: {Var(0): 4} }), (env, valuation) = (Env { bindings: {Var(0): Interval { lo: Finite(16), hi: Finite(23) }, Var(1): Interval { lo: Finite(0), hi: PosInf }, Var(2): Interval { lo: Finite(0), hi: PosInf }, Var(3): Interval { lo: Finite(0), hi: PosInf }} }, {Var(0): 16, Var(1): 0, Var(2): 0, Var(3): 0})
+cc fe6b276fe97f1a5695402a35c2941e481d211df03491d9d1be344c44268608da # shrinks to c = Le(LinExpr { constant: -17, terms: {Var(0): 5, Var(1): 4, Var(2): -6} }), intervals = [Interval { lo: Finite(3), hi: Finite(3) }, Interval { lo: Finite(-1), hi: Finite(0) }, Interval { lo: Finite(-1), hi: Finite(-1) }, Interval { lo: Finite(0), hi: Finite(0) }]

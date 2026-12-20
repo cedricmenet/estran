@@ -802,22 +802,48 @@ fn interval_maybe_empty() -> impl Strategy<Value = Interval> {
     ]
 }
 
-/// Integers of every magnitude, from 0 up to about 2^260: the right shift
-/// spreads the size evenly between 0 and 63 bits, which fills the range
-/// between the small bounds of `interval_with_member` and the bounds of
-/// `huge_int` (almost always above 2^50).
+/// Integers of every magnitude, from 0 up to about 2^260.
+///
+/// The right shifts spread the size of each part evenly between 0 and 63
+/// bits, which fills the range between the small values of
+/// `interval_with_member` and those of `huge_int` (almost always above
+/// 2^50). The low part keeps huge values from all being multiples of a
+/// power of two. Values where machine arithmetic would break are pinned.
 fn mixed_int() -> impl Strategy<Value = BigInt> {
-    (
-        any::<i64>(),
-        0u32..=63,
-        prop::sample::select(vec![0u32, 0, 0, 64, 130, 200]),
-    )
-        .prop_map(|(v, right, left)| BigInt::from(v >> right) << left)
+    let two = |exp: u32| BigInt::from(1) << exp;
+    let pinned = vec![
+        big(0),
+        big(1),
+        big(-1),
+        big(i64::MAX),
+        big(i64::MIN),
+        two(63),
+        -two(64),
+        two(64),
+        two(64) + 1,
+        two(127),
+        -two(127),
+        two(128),
+    ];
+    prop_oneof![
+        1 => prop::sample::select(pinned),
+        7 => (
+            any::<i64>(),
+            0u32..=63,
+            prop::sample::select(vec![0u32, 0, 0, 64, 130, 200]),
+            any::<i64>(),
+            0u32..=63,
+        )
+            .prop_map(|(v, right, left, low, low_right)| {
+                let high = BigInt::from(v >> right) << left;
+                if left == 0 { high } else { high + (low >> low_right) }
+            }),
+    ]
 }
 
 /// A non-empty interval whose bounds are drawn independently from
 /// `mixed_int`, so one bound can be small and the other huge, together with
-/// one of its elements. Sometimes a half-line.
+/// one of its elements. Sometimes a half-line, sometimes a point.
 fn mixed_interval_with_member() -> impl Strategy<Value = (Interval, BigInt)> {
     (mixed_int(), mixed_int(), 0u32..=1000, 0..8u8).prop_map(|(a, b, t, kind)| {
         let (lo, hi) = if a <= b { (a, b) } else { (b, a) };
@@ -825,30 +851,34 @@ fn mixed_interval_with_member() -> impl Strategy<Value = (Interval, BigInt)> {
         match kind {
             0 => (Interval::at_least(lo.clone()), lo + offset),
             1 => (Interval::at_most(hi.clone()), hi - offset),
+            2 => (Interval::point(lo.clone()), lo),
             _ => (Interval::new(lo.clone(), hi), lo + offset),
         }
     })
 }
 
 /// Any interval, with bounds of every magnitude, together with one of its
-/// elements; `None` exactly when the interval is empty. The point `0` is
-/// pinned because random bounds almost never produce it.
+/// elements; `None` exactly when the interval is empty. The point `0` and
+/// the full line are pinned because random draws rarely produce them.
 fn any_interval_with_member() -> impl Strategy<Value = (Interval, Option<BigInt>)> {
     prop_oneof![
         3 => Just((Interval::empty(), None)),
         1 => Just((Interval::point(0), Some(big(0)))),
-        6 => interval_with_member().prop_map(|(interval, x)| (interval, Some(x))),
-        6 => huge_interval_with_member().prop_map(|(interval, x)| (interval, Some(x))),
-        6 => mixed_interval_with_member().prop_map(|(interval, x)| (interval, Some(x))),
+        1 => Just((Interval::top(), Some(big(0)))),
+        5 => interval_with_member().prop_map(|(interval, x)| (interval, Some(x))),
+        5 => huge_interval_with_member().prop_map(|(interval, x)| (interval, Some(x))),
+        9 => mixed_interval_with_member().prop_map(|(interval, x)| (interval, Some(x))),
     ]
 }
 
-/// A scaling factor: zero, small, or up to about 2^260 in absolute value.
+/// A scaling factor of any sign: zero, small, huge, or of any magnitude in
+/// between, up to about 2^260 in absolute value.
 fn scale_factor() -> impl Strategy<Value = BigInt> {
     prop_oneof![
         1 => Just(big(0)),
-        3 => (-6i64..=6).prop_map(big),
-        4 => huge_int(),
+        2 => (-6i64..=6).prop_map(big),
+        2 => huge_int(),
+        4 => mixed_int(),
     ]
 }
 
@@ -913,38 +943,6 @@ proptest! {
         prop_assert_eq!(a.neg(), a.scale(&big(-1)));
     }
 
-    /// `scale` against its specification, on every shape of interval (empty,
-    /// bounded, half-line, top) and with factors that are zero, small or far
-    /// beyond 64 bits, of either sign.
-    #[test]
-    fn scale_matches_its_specification(
-        (a, member) in any_interval_with_member(),
-        k in scale_factor(),
-    ) {
-        let scaled = a.scale(&k);
-        let Some(x) = member else {
-            // No element to multiply: the result is empty whatever the
-            // factor, zero included.
-            prop_assert!(a.is_empty());
-            prop_assert_eq!(scaled, Interval::empty());
-            return Ok(());
-        };
-        // Soundness: the product of a member is a member.
-        prop_assert!(scaled.contains(&(&x * &k)));
-        if k == big(0) {
-            // Every product is 0, even on an unbounded interval: both bounds
-            // are exactly 0, not merely finite.
-            prop_assert_eq!(scaled.lo(), &Bound::finite(0));
-            prop_assert_eq!(scaled.hi(), &Bound::finite(0));
-        } else {
-            // Exactness: a negative factor swaps the bounds, and each bound
-            // is the product of its source, computed here without `scale`.
-            let (lo_src, hi_src) = if k > big(0) { (a.lo(), a.hi()) } else { (a.hi(), a.lo()) };
-            prop_assert_eq!(scaled.lo(), &scaled_bound(lo_src, &k));
-            prop_assert_eq!(scaled.hi(), &scaled_bound(hi_src, &k));
-        }
-    }
-
     /// Soundness and exactness far beyond 64-bit (and 128-bit) integers.
     #[test]
     fn huge_integers(
@@ -988,5 +986,43 @@ proptest! {
         let exact = &e - LinExpr::constant(value);
         prop_assert_eq!(Constraint::Eq(exact.clone()).check(&pinned), Verdict::Proved);
         prop_assert_eq!(Constraint::Ne(exact).check(&pinned), Verdict::Refuted);
+    }
+}
+
+proptest! {
+    // Cheap per case, and the rarest combinations (a small bound with a huge
+    // one under a negative factor, exact powers of two) need the volume.
+    #![proptest_config(ProptestConfig::with_cases(5000))]
+
+    /// `scale` against its specification, on every shape of interval (empty,
+    /// bounded, half-line, top) and with factors that are zero, small or far
+    /// beyond 64 bits, of either sign.
+    #[test]
+    fn scale_matches_its_specification(
+        (a, member) in any_interval_with_member(),
+        k in scale_factor(),
+    ) {
+        let scaled = a.scale(&k);
+        let Some(x) = member else {
+            // No element to multiply: the result is empty whatever the
+            // factor, zero included.
+            prop_assert!(a.is_empty());
+            prop_assert_eq!(scaled, Interval::empty());
+            return Ok(());
+        };
+        // Soundness: the product of a member is a member.
+        prop_assert!(scaled.contains(&(&x * &k)));
+        if k == big(0) {
+            // Every product is 0, even on an unbounded interval: both bounds
+            // are exactly 0, not merely finite.
+            prop_assert_eq!(scaled.lo(), &Bound::finite(0));
+            prop_assert_eq!(scaled.hi(), &Bound::finite(0));
+        } else {
+            // Exactness: a negative factor swaps the bounds, and each bound
+            // is the product of its source, computed here without `scale`.
+            let (lo_src, hi_src) = if k > big(0) { (a.lo(), a.hi()) } else { (a.hi(), a.lo()) };
+            prop_assert_eq!(scaled.lo(), &scaled_bound(lo_src, &k));
+            prop_assert_eq!(scaled.hi(), &scaled_bound(hi_src, &k));
+        }
     }
 }

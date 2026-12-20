@@ -836,10 +836,12 @@ proptest! {
         prop_assert_eq!(scaled.lo().is_finite(), k == 0 || lo_src.is_finite());
         prop_assert_eq!(scaled.hi().is_finite(), k == 0 || hi_src.is_finite());
         if let Some(x) = lo_src.as_finite() {
-            prop_assert_eq!(scaled.lo().as_finite(), Some(&(x * k)));
+            let expected = x * k;
+            prop_assert_eq!(scaled.lo().as_finite(), Some(&expected));
         }
         if let Some(x) = hi_src.as_finite() {
-            prop_assert_eq!(scaled.hi().as_finite(), Some(&(x * k)));
+            let expected = x * k;
+            prop_assert_eq!(scaled.hi().as_finite(), Some(&expected));
         }
         prop_assert_eq!(a.neg().neg(), a.clone());
         prop_assert_eq!(a.neg(), a.scale(&big(-1)));

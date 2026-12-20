@@ -1,0 +1,14 @@
+[package]
+name = "estran"
+description = "A validity-domain checker for Rust. Name reserved: development is in progress and nothing is usable yet."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[lints]
+workspace = true

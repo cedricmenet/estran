@@ -79,9 +79,14 @@ Cédric et arrête-toi. Ne la contourne pas et ne la change pas de toi-même.
 | `estran-contracts` | Attributs `requires` et `ensures`, sans effet sur le code. |
 | `estran-analysis` | Vide. |
 | `estran-frontend` | Vide. |
-| `cargo-estran` | Affiche un message, n'analyse rien. |
+| `cargo-estran` | Affiche un message, n'analyse rien. Publiable : version 0.0.0 destinée à réserver le nom sur crates.io. |
+| `estran` | Documentation seule, aucun code. Publiable : version 0.0.0 destinée à réserver le nom sur crates.io. |
 
 L'outil ne vérifie donc encore aucun programme.
+
+Seules `estran` et `cargo-estran` sont publiables ; les autres crates gardent
+`publish = false`. `cargo publish` n'est lancé que par Cédric : de ton côté,
+toujours avec `--dry-run`.
 
 Les 124 tests passent sous Linux (environnement distant) et sur la machine de
 Cédric (Windows, rustc 1.100.1), confirmé le 20 décembre 2026. La version

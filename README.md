@@ -62,7 +62,8 @@ Design principles:
 | `estran-analysis` | Backward and forward passes, function summaries, diagnostics |
 | `estran-frontend` | Extraction of rustc's MIR into `estran-ir` |
 | `estran-contracts` | The `requires` and `ensures` attributes |
-| `cargo-estran` | The `cargo estran` subcommand |
+| `cargo-estran` | The `cargo estran` subcommand; version 0.0.0 is a placeholder that analyses nothing |
+| `estran` | Placeholder meant to reserve the name on crates.io; documentation only |
 | `estran-examples` | Small functions used as analysis targets and fixtures |
 
 Only `estran-frontend` is meant to depend on the compiler.

@@ -17,10 +17,6 @@ checksum = "3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06"
 [[package]]
 name = "cargo-estran"
 version = "0.0.0"
-dependencies = [
- "estran-analysis",
- "estran-frontend",
-]
 
 [[package]]
 name = "cfg-if"
@@ -53,6 +49,10 @@ checksum = "792875f53bfca91efff5671af88fdc4e2522c9f2252002f23045316c3aaaba4f"
 dependencies = [
  "libc",
 ]
+
+[[package]]
+name = "estran"
+version = "0.0.0"
 
 [[package]]
 name = "estran-analysis"

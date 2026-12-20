@@ -7,6 +7,10 @@ version = "0.0.0"
 edition = "2021"
 rust-version = "1.100"
 license = "MIT OR Apache-2.0"
+repository = "https://github.com/cedricmenet/estran"
+readme = "README.md"
+keywords = ["static-analysis", "verification", "overflow", "contracts", "intervals"]
+categories = ["development-tools"]
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

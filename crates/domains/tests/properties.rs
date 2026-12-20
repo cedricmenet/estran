@@ -802,13 +802,44 @@ fn interval_maybe_empty() -> impl Strategy<Value = Interval> {
     ]
 }
 
-/// Any interval, with small or huge bounds, together with one of its
-/// elements; `None` exactly when the interval is empty.
+/// Integers of every magnitude, from 0 up to about 2^260: the right shift
+/// spreads the size evenly between 0 and 63 bits, which fills the range
+/// between the small bounds of `interval_with_member` and the bounds of
+/// `huge_int` (almost always above 2^50).
+fn mixed_int() -> impl Strategy<Value = BigInt> {
+    (
+        any::<i64>(),
+        0u32..=63,
+        prop::sample::select(vec![0u32, 0, 0, 64, 130, 200]),
+    )
+        .prop_map(|(v, right, left)| BigInt::from(v >> right) << left)
+}
+
+/// A non-empty interval whose bounds are drawn independently from
+/// `mixed_int`, so one bound can be small and the other huge, together with
+/// one of its elements. Sometimes a half-line.
+fn mixed_interval_with_member() -> impl Strategy<Value = (Interval, BigInt)> {
+    (mixed_int(), mixed_int(), 0u32..=1000, 0..8u8).prop_map(|(a, b, t, kind)| {
+        let (lo, hi) = if a <= b { (a, b) } else { (b, a) };
+        let offset: BigInt = (&hi - &lo) * t / 1000;
+        match kind {
+            0 => (Interval::at_least(lo.clone()), lo + offset),
+            1 => (Interval::at_most(hi.clone()), hi - offset),
+            _ => (Interval::new(lo.clone(), hi), lo + offset),
+        }
+    })
+}
+
+/// Any interval, with bounds of every magnitude, together with one of its
+/// elements; `None` exactly when the interval is empty. The point `0` is
+/// pinned because random bounds almost never produce it.
 fn any_interval_with_member() -> impl Strategy<Value = (Interval, Option<BigInt>)> {
     prop_oneof![
-        1 => Just((Interval::empty(), None)),
-        3 => interval_with_member().prop_map(|(interval, x)| (interval, Some(x))),
-        3 => huge_interval_with_member().prop_map(|(interval, x)| (interval, Some(x))),
+        3 => Just((Interval::empty(), None)),
+        1 => Just((Interval::point(0), Some(big(0)))),
+        6 => interval_with_member().prop_map(|(interval, x)| (interval, Some(x))),
+        6 => huge_interval_with_member().prop_map(|(interval, x)| (interval, Some(x))),
+        6 => mixed_interval_with_member().prop_map(|(interval, x)| (interval, Some(x))),
     ]
 }
 
@@ -913,6 +944,7 @@ proptest! {
             prop_assert_eq!(scaled.hi(), &scaled_bound(hi_src, &k));
         }
     }
+
     /// Soundness and exactness far beyond 64-bit (and 128-bit) integers.
     #[test]
     fn huge_integers(

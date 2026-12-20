@@ -77,6 +77,9 @@ cargo build --workspace
 cargo test --workspace
 ```
 
+The minimum supported Rust version is 1.100. CI checks it on every pull
+request.
+
 ## License
 
 Licensed under either of

@@ -84,8 +84,10 @@ Cédric et arrête-toi. Ne la contourne pas et ne la change pas de toi-même.
 L'outil ne vérifie donc encore aucun programme.
 
 Les 124 tests passent sous Linux (environnement distant) et sur la machine de
-Cédric (Windows, rustc 1.100.1), confirmé le 20 décembre 2026. Aucune version
-minimale de Rust n'est déclarée : la CI et la machine locale suivent `stable`.
+Cédric (Windows, rustc 1.100.1), confirmé le 20 décembre 2026. La version
+minimale de Rust est 1.100 (`rust-version` dans `Cargo.toml`), vérifiée par le
+job `msrv` de la CI ; le job principal suit `stable`. Elle pourra être
+abaissée sur demande, jamais relevée sans raison.
 
 Charon n'a jamais été exécuté. Tout ce que les notes en disent vient de la
 lecture de son dépôt.

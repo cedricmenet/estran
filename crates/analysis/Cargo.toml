@@ -3,6 +3,7 @@ name = "estran-analysis"
 description = "Backward and forward analysis passes of estran."
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 publish = false
 

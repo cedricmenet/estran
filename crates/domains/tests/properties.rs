@@ -794,6 +794,47 @@ fn huge_lin_expr() -> impl Strategy<Value = LinExpr> {
         })
 }
 
+/// Any interval, the empty one included.
+fn interval_maybe_empty() -> impl Strategy<Value = Interval> {
+    prop_oneof![
+        1 => Just(Interval::empty()),
+        6 => interval_with_member().prop_map(|(interval, _)| interval),
+    ]
+}
+
+/// Any interval, with small or huge bounds, together with one of its
+/// elements; `None` exactly when the interval is empty.
+fn any_interval_with_member() -> impl Strategy<Value = (Interval, Option<BigInt>)> {
+    prop_oneof![
+        1 => Just((Interval::empty(), None)),
+        3 => interval_with_member().prop_map(|(interval, x)| (interval, Some(x))),
+        3 => huge_interval_with_member().prop_map(|(interval, x)| (interval, Some(x))),
+    ]
+}
+
+/// A scaling factor: zero, small, or up to about 2^260 in absolute value.
+fn scale_factor() -> impl Strategy<Value = BigInt> {
+    prop_oneof![
+        1 => Just(big(0)),
+        3 => (-6i64..=6).prop_map(big),
+        4 => huge_int(),
+    ]
+}
+
+/// Reference for one bound scaled by a non-zero factor: a finite bound is
+/// multiplied, an infinite one keeps its sign for a positive factor and
+/// flips it for a negative one.
+fn scaled_bound(bound: &Bound, k: &BigInt) -> Bound {
+    let positive = *k > big(0);
+    match bound {
+        Bound::Finite(v) => Bound::Finite(v * k),
+        Bound::NegInf if positive => Bound::NegInf,
+        Bound::NegInf => Bound::PosInf,
+        Bound::PosInf if positive => Bound::PosInf,
+        Bound::PosInf => Bound::NegInf,
+    }
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(1000))]
 
@@ -808,14 +849,21 @@ proptest! {
         assert_eval_exact(&e, &env, &big(1_000_000_000), &big(100_000))?;
     }
 
-    /// Bounds of interval arithmetic are infinite exactly when they should.
+    /// Bounds of addition, subtraction and negation are infinite exactly
+    /// when they should, and exact when finite. Empty operands are generated
+    /// too: any sum or difference involving one is empty.
     #[test]
     fn interval_arithmetic_with_infinite_bounds(
-        (a, _) in interval_with_member(),
-        (b, _) in interval_with_member(),
-        k in -6i64..=6,
+        a in interval_maybe_empty(),
+        b in interval_maybe_empty(),
     ) {
         let sum = a.add(&b);
+        let diff = a.sub(&b);
+        if a.is_empty() || b.is_empty() {
+            prop_assert_eq!(&sum, &Interval::empty());
+            prop_assert_eq!(&diff, &Interval::empty());
+        }
+        // The empty interval is `(+inf, -inf)`, so these also hold for it.
         prop_assert_eq!(sum.lo().is_finite(), a.lo().is_finite() && b.lo().is_finite());
         prop_assert_eq!(sum.hi().is_finite(), a.hi().is_finite() && b.hi().is_finite());
         if let (Some(x), Some(y), Some(z)) =
@@ -828,25 +876,43 @@ proptest! {
         {
             prop_assert_eq!(z, &(x + y));
         }
-        let diff = a.sub(&b);
         prop_assert_eq!(diff.lo().is_finite(), a.lo().is_finite() && b.hi().is_finite());
         prop_assert_eq!(diff.hi().is_finite(), a.hi().is_finite() && b.lo().is_finite());
-        let scaled = a.scale(&big(k));
-        let (lo_src, hi_src) = if k >= 0 { (a.lo(), a.hi()) } else { (a.hi(), a.lo()) };
-        prop_assert_eq!(scaled.lo().is_finite(), k == 0 || lo_src.is_finite());
-        prop_assert_eq!(scaled.hi().is_finite(), k == 0 || hi_src.is_finite());
-        if let Some(x) = lo_src.as_finite() {
-            let expected = x * k;
-            prop_assert_eq!(scaled.lo().as_finite(), Some(&expected));
-        }
-        if let Some(x) = hi_src.as_finite() {
-            let expected = x * k;
-            prop_assert_eq!(scaled.hi().as_finite(), Some(&expected));
-        }
         prop_assert_eq!(a.neg().neg(), a.clone());
         prop_assert_eq!(a.neg(), a.scale(&big(-1)));
     }
 
+    /// `scale` against its specification, on every shape of interval (empty,
+    /// bounded, half-line, top) and with factors that are zero, small or far
+    /// beyond 64 bits, of either sign.
+    #[test]
+    fn scale_matches_its_specification(
+        (a, member) in any_interval_with_member(),
+        k in scale_factor(),
+    ) {
+        let scaled = a.scale(&k);
+        let Some(x) = member else {
+            // No element to multiply: the result is empty whatever the
+            // factor, zero included.
+            prop_assert!(a.is_empty());
+            prop_assert_eq!(scaled, Interval::empty());
+            return Ok(());
+        };
+        // Soundness: the product of a member is a member.
+        prop_assert!(scaled.contains(&(&x * &k)));
+        if k == big(0) {
+            // Every product is 0, even on an unbounded interval: both bounds
+            // are exactly 0, not merely finite.
+            prop_assert_eq!(scaled.lo(), &Bound::finite(0));
+            prop_assert_eq!(scaled.hi(), &Bound::finite(0));
+        } else {
+            // Exactness: a negative factor swaps the bounds, and each bound
+            // is the product of its source, computed here without `scale`.
+            let (lo_src, hi_src) = if k > big(0) { (a.lo(), a.hi()) } else { (a.hi(), a.lo()) };
+            prop_assert_eq!(scaled.lo(), &scaled_bound(lo_src, &k));
+            prop_assert_eq!(scaled.hi(), &scaled_bound(hi_src, &k));
+        }
+    }
     /// Soundness and exactness far beyond 64-bit (and 128-bit) integers.
     #[test]
     fn huge_integers(

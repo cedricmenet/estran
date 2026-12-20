@@ -24,3 +24,14 @@ jobs:
         run: cargo clippy --workspace --all-targets
       - name: Test
         run: cargo test --workspace
+
+  # Keeps the declared minimum supported Rust version (`rust-version` in
+  # Cargo.toml) honest once `stable` has moved past it. Update both together.
+  msrv:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.100
+      - uses: Swatinem/rust-cache@v2
+      - name: Test on the minimum supported Rust version
+        run: cargo test --workspace
